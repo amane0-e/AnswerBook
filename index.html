@@ -317,11 +317,27 @@
                 bottom: calc((100dvh - 60dvh) / 4 - 20px) !important;
             }
         }
+
+        /* 墨水從紙裡滲出來 */
+        .ink-word { display: inline-block; white-space: nowrap; }
+        .ink-char {
+            display: inline-block;
+            opacity: 0;
+            animation: inkIn 0.9s ease-out forwards;
+        }
+        @keyframes inkIn {
+            0%   { opacity: 0;   filter: blur(8px);   transform: scale(1.35); color: #8a7a62; }
+            45%  { opacity: 0.6; filter: blur(3px); }
+            100% { opacity: 1;   filter: blur(0);     transform: scale(1);    color: #3b3121; }
+        }
+        /* 截圖時直接顯示完整文字 */
+        .ink-done .ink-char { animation: none; opacity: 1; filter: none; transform: none; }
     </style>
 </head>
 <body tabindex="0">
 
-    <audio id="flipSound" src="flip.mp3" preload="auto"></audio>
+    <audio id="openSound" src="SE_tetyoOpen.wav" preload="auto"></audio>
+    <audio id="closeSound" src="SE_tetyoClose.wav" preload="auto"></audio>
 
     <!-- 🌟【頂部主題切換器】 -->
     <div class="mode-toggle-wrapper">
@@ -433,12 +449,40 @@
         let loveChTruths = [], loveEngTruths = [];
 
         // 播放音效
-        function playFlipSound() {
-            const sound = document.getElementById('flipSound');
-            if (sound) {
-                sound.currentTime = 0; 
-                sound.play().catch(err => console.log("音效阻擋:", err));
-            }
+        function playSound(id) {
+            ['openSound', 'closeSound'].forEach(name => {
+                const s = document.getElementById(name);
+                s.pause();
+                s.currentTime = 0;
+            });
+            document.getElementById(id).play().catch(err => console.log("音效阻擋:", err));
+        }
+        
+        let inkTimer = null;
+        
+        // 逐字寫出文字，回傳寫完的時間 (毫秒)
+        function writeInk(el, text, start, step) {
+            el.textContent = "";
+            let time = start;
+            text.split(/(\s+)/).forEach(part => {
+                if (!part.trim()) {
+                    el.append(part);
+                    return;
+                }
+                const word = document.createElement('span');
+                // 英文以單字為單位換行，中文可逐字換行
+                if (/^[\x00-\x7F’]+$/.test(part)) word.className = 'ink-word';
+                Array.from(part).forEach(ch => {
+                    const span = document.createElement('span');
+                    span.className = 'ink-char';
+                    span.textContent = ch;
+                    span.style.animationDelay = `${time + Math.random() * 80}ms`;
+                    word.append(span);
+                    time += step;
+                });
+                el.append(word);
+            });
+            return time + 900;
         }
 
         // 🌟 切換主題功能
@@ -483,6 +527,7 @@
             
             downloadBtn.setAttribute('title', '產生圖片中...');
             innerPage.classList.add('snapshot-mode');
+            innerPage.classList.add('ink-done');
 
             html2canvas(innerPage, {
                 useCORS: true,         
@@ -605,63 +650,48 @@
 
         // 開關書本與抽取答案
         async function toggleBook() {
-            const book = document.getElementById('magicBook');
-            const frontCover = document.getElementById('frontCover');
-            const innerPage = document.getElementById('innerPage');
-            const answerBox = document.getElementById('answerBox');
-            const downloadBtn = document.getElementById('downloadBtn');
-            const shareBtn = document.getElementById('shareBtn');
-            const mobileActionGroup = document.getElementById('mobileActionGroup');
-
-            const isMobile = window.innerWidth <= 600;
-
             if (!isDbLoaded) {
                 await loadAllAnswers();
                 isDbLoaded = true;
             }
-
-            // 根據當前模式選擇資料庫
-            let currentChDb = currentMode === 'love' ? loveChTruths : classicChTruths;
-            let currentEngDb = currentMode === 'love' ? loveEngTruths : classicEngTruths;
-
+        
+            const frontCover = document.getElementById('frontCover');
+            const innerPage = document.getElementById('innerPage');
+            const answerBox = document.getElementById('answerBox');
+            const buttons = ['downloadBtn', 'shareBtn', 'mobileActionGroup']
+                .map(id => document.getElementById(id));
+        
+            clearTimeout(inkTimer);
+        
             if (!isOpen) {
-                playFlipSound();
-                
-                // 抽取答案：如果陣列是空的，自然 fallback 到 "命運尚未決定"
-                const minLength = Math.min(currentChDb.length, currentEngDb.length);
-                const randomIndex = minLength > 0 ? Math.floor(Math.random() * minLength) : -1;
-                
-                document.getElementById('chText').textContent = randomIndex >= 0 ? currentChDb[randomIndex] : "命運尚未決定";
-                document.getElementById('engText').textContent = randomIndex >= 0 ? currentEngDb[randomIndex] : "DESTINY UNKNOWN";
-
-                if (!isMobile) {
-                    frontCover.classList.add('flipped');
-                    setTimeout(() => {
-                        answerBox.classList.add('show-text');
-                        downloadBtn.classList.add('active');
-                        shareBtn.classList.add('active');
-                    }, 400);
-                } else {
-                    frontCover.classList.add('flipped');
-                    mobileActionGroup.classList.add('active');
-                }
+                playSound('openSound');
+        
+                const chDb = currentMode === 'love' ? loveChTruths : classicChTruths;
+                const engDb = currentMode === 'love' ? loveEngTruths : classicEngTruths;
+                const count = Math.min(chDb.length, engDb.length);
+                const i = Math.floor(Math.random() * count);
+        
+                innerPage.classList.remove('ink-done');
+                // 700 = 等封面翻開；70、160 = 每個字的間隔，越大寫越慢
+                const engEnd = writeInk(document.getElementById('engText'),
+                    count ? engDb[i] : "DESTINY UNKNOWN", 700, 70);
+                const chEnd = writeInk(document.getElementById('chText'),
+                    count ? chDb[i] : "命運尚未決定", engEnd - 500, 160);
+        
+                frontCover.classList.add('flipped');
+                answerBox.classList.add('show-text');
+                inkTimer = setTimeout(() => {
+                    buttons.forEach(b => b.classList.add('active'));
+                }, chEnd);
                 isOpen = true;
             } else {
-                playFlipSound();
-                
-                if (!isMobile) {
-                    answerBox.classList.remove('show-text');
-                    downloadBtn.classList.remove('active');
-                    shareBtn.classList.remove('active');
-                    frontCover.classList.remove('flipped');
-                } else {
-                    mobileActionGroup.classList.remove('active');
-                    frontCover.classList.remove('flipped');
-                }
+                playSound('closeSound');
+                answerBox.classList.remove('show-text');
+                buttons.forEach(b => b.classList.remove('active'));
+                frontCover.classList.remove('flipped');
                 isOpen = false;
             }
         }
-
         // 空白鍵控制
         window.addEventListener('keydown', function(e) {
             if (document.activeElement.tagName === 'TEXTAREA' || document.activeElement.tagName === 'INPUT') return;
