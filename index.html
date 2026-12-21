@@ -338,6 +338,7 @@
 
     <audio id="openSound" src="SE_tetyoOpen.wav" preload="auto"></audio>
     <audio id="closeSound" src="SE_tetyoClose.wav" preload="auto"></audio>
+    <audio id="inkSound" src="SE_com_DocResearchWrite.wav" preload="auto" loop></audio>
 
     <!-- 🌟【頂部主題切換器】 -->
     <div class="mode-toggle-wrapper">
@@ -483,6 +484,28 @@
                 el.append(word);
             });
             return time + 900;
+        }
+
+        let inkSoundStart = null, inkSoundStop = null;
+
+        function stopInkSound() {
+            clearTimeout(inkSoundStart);
+            clearTimeout(inkSoundStop);
+            document.getElementById('inkSound').pause();
+        }
+        
+        function playInkSound(start, end) {
+            stopInkSound();
+            const s = document.getElementById('inkSound');
+            // 手機瀏覽器可能擋掉延遲播放，所以點擊當下先靜音播放
+            s.muted = true;
+            s.volume = 0.6; // 音量 0~1
+            s.play().catch(err => console.log("音效阻擋:", err));
+            inkSoundStart = setTimeout(() => {
+                s.currentTime = 0;
+                s.muted = false;
+            }, start);
+            inkSoundStop = setTimeout(() => s.pause(), end);
         }
 
         // 🌟 切換主題功能
@@ -674,9 +697,10 @@
                 innerPage.classList.remove('ink-done');
                 // 700 = 等封面翻開；70、160 = 每個字的間隔，越大寫越慢
                 const engEnd = writeInk(document.getElementById('engText'),
-                    count ? engDb[i] : "DESTINY UNKNOWN", 700, 70);
+                    count ? engDb[i] : "DESTINY UNKNOWN", 700, 60);
                 const chEnd = writeInk(document.getElementById('chText'),
-                    count ? chDb[i] : "命運尚未決定", engEnd - 500, 160);
+                    count ? chDb[i] : "命運尚未決定", engEnd - 500, 120);
+                playInkSound(700, chEnd - 600);
         
                 frontCover.classList.add('flipped');
                 answerBox.classList.add('show-text');
@@ -686,6 +710,7 @@
                 isOpen = true;
             } else {
                 playSound('closeSound');
+                stopInkSound();
                 answerBox.classList.remove('show-text');
                 buttons.forEach(b => b.classList.remove('active'));
                 frontCover.classList.remove('flipped');
