@@ -332,6 +332,19 @@
         }
         /* 截圖時直接顯示完整文字 */
         .ink-done .ink-char { animation: none; opacity: 1; filter: none; transform: none; }
+
+        /* 闔書：快速蓋上 */
+        .cover-wrapper { transition: transform 0.15s cubic-bezier(0.55, 0, 1, 0.6); }
+        .answer-container { transition: opacity 0.15s ease; }
+        
+        /* 翻開：維持原本速度 */
+        .cover-wrapper.flipped { transition: transform 1s cubic-bezier(0.25, 1, 0.5, 1); }
+        .answer-container.show-text { transition: opacity 0.4s ease-in-out; }
+        
+        /* 手機版是淡入淡出，也一起加快 */
+        @media (max-width: 600px) {
+            .cover-wrapper:not(.flipped) { transition: opacity 0.2s ease-in !important; }
+        }
     </style>
 </head>
 <body tabindex="0">
