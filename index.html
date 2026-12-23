@@ -345,6 +345,44 @@
         @media (max-width: 600px) {
             .cover-wrapper:not(.flipped) { transition: opacity 0.2s ease-in !important; }
         }
+
+        /* 💻 電腦版：下載／分享按鈕排在書的下方 */
+    @media (min-width: 601px) {
+        /* 書的高度會隨視窗縮小，留出上方切換鈕和下方按鈕的空間 */
+        .main-wrapper {
+            --book-h: min(750px, calc(100dvh - 184px), calc((100vw - 170px) * 1.25));
+            padding-top: 60px;
+        }
+        .scene {
+            width: calc(var(--book-h) * 0.8);
+            height: var(--book-h);
+            flex-shrink: 0;
+        }
+    
+        /* 書名跟著書一起縮放 */
+        .book-title-container { padding: 8%; }
+        .book-title {
+            font-size: calc(var(--book-h) * 0.08);
+            letter-spacing: 0.23em;
+            text-indent: 0.23em;
+        }
+        .book-subtitle { font-size: calc(var(--book-h) * 0.028); }
+    
+        /* 按鈕固定佔位，出現時書不會跳動 */
+        .mobile-action-group {
+            display: flex;
+            visibility: hidden;
+            position: static;
+            transform: none;
+            width: 100%;
+            margin-top: 20px;
+            flex-shrink: 0;
+        }
+        .mobile-action-group.active { visibility: visible; }
+    
+        /* 右下角的圓形下載／分享鈕功能重複，隱藏起來 */
+        .download-fab, .share-fab { display: none; }
+    }
     </style>
 </head>
 <body tabindex="0">
